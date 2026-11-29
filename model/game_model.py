@@ -3,7 +3,7 @@ from model.car import Car
 from model.circuit import Circuit
 from model.player import Player
 from model.race import RaceManager
-from model.tracks import TRACK_TEXT, TRACK_START_ANGLE, TRACK_LAPS
+from model.tracks import TRACKS
 
 
 class GameModel:
@@ -20,6 +20,32 @@ class GameModel:
         # Le RaceManager de Timothée : c'est lui qui compte les tours et le temps.
         # On en recrée un neuf à chaque course, sinon on garderait les tours d'avant.
         self.race: RaceManager | None = None
+        # Le circuit choisi dans le menu : un indice dans la liste TRACKS de Timothée
+        self.track_index: int = 0
+        # Aperçu du circuit choisi, affiché en miniature dans le menu
+        self.preview: Circuit = Circuit.from_text(self.track["text"])
+
+    @property
+    def track(self) -> dict:
+        """Le circuit choisi : un dictionnaire {"name", "text", "laps", "start_angle"}."""
+        return TRACKS[self.track_index]
+
+    def select_next_track(self) -> None:
+        """Passe au circuit suivant de la liste (après le dernier, on revient au premier)."""
+        self._select_track(self.track_index + 1)
+
+    def select_previous_track(self) -> None:
+        """Passe au circuit précédent de la liste (avant le premier, on va au dernier)."""
+        self._select_track(self.track_index - 1)
+
+    def _select_track(self, index: int) -> None:
+        """Choisit le circuit numéro index et prépare son aperçu.
+
+        Le modulo (%) fait boucler la liste : -1 devient le dernier circuit,
+        et len(TRACKS) redevient 0.
+        """
+        self.track_index = index % len(TRACKS)
+        self.preview = Circuit.from_text(self.track["text"])
 
     def start_race(self) -> None:
         """Lance une nouvelle course depuis le début.
@@ -31,17 +57,18 @@ class GameModel:
         self.state = GameState.RACING
 
     def load_circuit(self) -> None:
-        """Construit le circuit (TRACK_TEXT), puis place les deux voitures au départ."""
-        self.circuit = Circuit.from_text(TRACK_TEXT)
+        """Construit le circuit choisi, place les deux voitures au départ
+        et crée le RaceManager avec le nombre de tours de ce circuit."""
+        self.circuit = Circuit.from_text(self.track["text"])
         self.spawn_cars()
-        self.race = RaceManager(self.circuit, TRACK_LAPS, len(self.players))
+        self.race = RaceManager(self.circuit, self.track["laps"], len(self.players))
 
     def spawn_cars(self) -> None:
         """Crée une voiture par joueur, sur sa case de départ : bloc "1" pour le
         joueur 1, bloc "2" pour le joueur 2."""
         for index, player in enumerate(self.players):
             start = self.circuit.find_block(str(index + 1))[0]
-            player.car = Car(start.col, start.row, TRACK_START_ANGLE)
+            player.car = Car(start.col, start.row, self.track["start_angle"])
 
     def update(self) -> None:
         """Fait avancer le jeu d'une frame.
