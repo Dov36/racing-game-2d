@@ -3,7 +3,7 @@
 Un circuit est une liste de 12 chaînes de 16 caractères : un caractère par
 case. Le dictionnaire TILE_CODES traduit chaque caractère en (terrain, bloc).
 
-Terrains : R route, H herbe, T terre, G glace, W eau, . vide.
+Terrains : R route, H herbe, T terre, G glace, . vide.
 Blocs    : C point de passage, L ligne d'arrivée, 1 et 2 départs des joueurs,
 B boost.
 """
@@ -21,20 +21,65 @@ TILE_CODES = {
     "B": ("road", "B"),
 }
 
-# Premier circuit : un anneau de 2 cases de large, 3 tours.
-TRACK_TEXT = [
-    "................",
-    "...RR1RLRRBHH...",
-    "..RRR2RLRRBRRR..",
-    ".RR..........RR.",
-    ".RR..........RR.",
-    ".CC..........CC.",
-    ".TT..........RR.",
-    ".TT..........BB.",
-    ".RR..........RR.",
-    "..RRGGGRCRRBRR..",
-    "...RGGGRCRRBR...",
-    "................",
+# Liste des circuits. Le premier (Anneau) est celui de départ : le menu
+# commence dessus. start_angle est l'angle de départ des voitures (0 = vers
+# la droite).
+TRACKS = [
+    {
+        "name": "Anneau",
+        "text": [
+            "................",
+            "...RR1RLRRBHH...",
+            "..RRR2RLRRBRRR..",
+            ".RR..........RR.",
+            ".RR..........RR.",
+            ".CC..........CC.",
+            ".TT..........RR.",
+            ".TT..........BB.",
+            ".RR..........RR.",
+            "..RRGGGRCRRBRR..",
+            "...RGGGRCRRBR...",
+            "................",
+        ],
+        "laps": 3,
+        "start_angle": 0,
+    },
+    {
+        "name": "Glacier",
+        "text": [
+            "................",
+            "...RR1RLRB......",
+            "..GRR2RLRBG.....",
+            ".GG.......GG....",
+            ".CC.......GGG...",
+            ".GG.......GGGG..",
+            "..GGGGG......GG.",
+            "...GGGG......CC.",
+            ".....GG......BB.",
+            "......GGGCGGGG..",
+            ".......GGCGGG...",
+            "................",
+        ],
+        "laps": 3,
+        "start_angle": 0,
+    },
+    {
+        "name": "Prairie",
+        "text": [
+            "................",
+            "...RR1RLRHHBH...",
+            "..RRR2RLRHHBHH..",
+            ".BB..........HH.",
+            ".TT..........CC.",
+            ".TT..........TT.",
+            ".CC....TTTCTTT..",
+            ".TT....HHHCTT...",
+            ".TT....TT.......",
+            "..THTHTH........",
+            "...HTHT.........",
+            "................",
+        ],
+        "laps": 3,
+        "start_angle": 0,
+    },
 ]
-TRACK_LAPS = 3
-TRACK_START_ANGLE = 0  # les voitures partent vers la droite
