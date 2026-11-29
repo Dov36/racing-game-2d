@@ -1,6 +1,6 @@
 """Les terrains du circuit et leurs paramètres physiques, lus par la voiture.
 Terrain est la classe abstraite ; DrivableTerrain (Road, Grass, Dirt, Ice)
-et HoleTerrain (Void) en héritent."""
+et HoleTerrain (Void, Water) en héritent."""
 from abc import ABC, abstractmethod
 
 
@@ -51,7 +51,7 @@ class Road(DrivableTerrain):
     name = "road"
     traction = 1.0
     grip = 0.30
-    drift_threshold = 1.15
+    drift_threshold = 0.9
     drift_grip = 0.45
     drift_friction = 0.985
     rolling_friction = 1.0
@@ -66,7 +66,7 @@ class Grass(DrivableTerrain):
     drift_threshold = 0.7
     drift_grip = 0.5
     drift_friction = 0.99
-    rolling_friction = 0.97
+    rolling_friction = 0.995
 
 
 class Dirt(DrivableTerrain):
@@ -99,8 +99,14 @@ class Void(HoleTerrain):
     name = "void"
 
 
+class Water(HoleTerrain):
+    """Classe fille de HoleTerrain : l'eau, hérite de tout et ne change que son nom."""
+
+    name = "water"
+
+
 # Un seul objet par type de terrain, partagé par toutes les cases des circuits
 # (un terrain ne change jamais pendant la course)
 TERRAINS: dict[str, Terrain] = {
-    terrain.name: terrain for terrain in (Road(), Grass(), Dirt(), Ice(), Void())
+    terrain.name: terrain for terrain in (Road(), Grass(), Dirt(), Ice(), Void(), Water())
 }
