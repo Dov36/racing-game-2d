@@ -244,11 +244,19 @@ class GameView:
 
         Le rectangle est d'abord dessiné tourné vers la droite (angle 0),
         et la bande blanche (le pare-brise) indique l'avant de la voiture.
+        Pendant une chute dans le vide, la voiture rétrécit petit à petit
+        (fall_progress va de 0 au début de la chute à 1 à la fin) et tourne sur elle-même.
         """
         body = pygame.Surface((CAR_HEIGHT, CAR_WIDTH), pygame.SRCALPHA)
         pygame.draw.rect(body, color, body.get_rect(), border_radius=6)
         pygame.draw.rect(body, (255, 255, 255), (CAR_HEIGHT - 16, 4, 8, CAR_WIDTH - 8), border_radius=2)
-        rotated = pygame.transform.rotate(body, car.angle)   # rotate tourne dans le sens trigonométrique
+        angle, scale = car.angle, 1.0
+        if car.is_falling():
+            progress = car.fall_progress()
+            scale = max(1.0 - progress, 0.05)   # de taille normale à presque rien
+            angle += progress * 360             # un tour complet pendant la chute
+        # rotozoom tourne (sens trigonométrique) et change la taille en une seule opération
+        rotated = pygame.transform.rotozoom(body, angle, scale)
         self.screen.blit(rotated, rotated.get_rect(center=(int(car.x), int(car.y))))
 
     def _draw_hud(self, model: GameModel) -> None:
