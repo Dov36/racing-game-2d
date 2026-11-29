@@ -5,6 +5,7 @@ from constants import (
     GameState
 )
 from model.game_model import GameModel
+from model.tracks import TRACKS
 
 
 
@@ -21,6 +22,19 @@ TERRAIN_COLORS = {
     "dirt": (150, 105, 60),    # terre : marron
     "ice": (170, 220, 245),    # glace : bleu clair
     "void": (10, 10, 18),      # vide : presque noir
+}
+
+
+# Aperçu du circuit dans le menu : taille d'une case en pixels (16 x 12 cases -> 384 x 288)
+PREVIEW_TILE = 24
+
+# Dans l'aperçu, les blocs ont une couleur unie (pas de damier ni de lettre, trop petit)
+PREVIEW_BLOCK_COLORS = {
+    "L": (240, 240, 240),   # ligne d'arrivée : blanc
+    "C": (255, 200, 0),     # point de passage : jaune
+    "B": (255, 140, 0),     # boost : orange
+    "1": (230, 60, 60),     # départ du joueur 1 : rouge
+    "2": (60, 120, 230),    # départ du joueur 2 : bleu
 }
 
 
@@ -49,17 +63,28 @@ class GameView:
         pygame.display.flip()
 
     def _draw_menu(self, model: GameModel) -> None:
-        """Dessine le menu principal : le titre et les deux boutons."""
+        """Dessine le menu principal : le titre, le choix du circuit avec son aperçu,
+        puis les boutons."""
         cx = WINDOW_WIDTH // 2
 
-        title_surf = self.font.render(
-            "Jeu de course 2D", True, COLOR_ACCENT)
-        self.screen.blit(title_surf, title_surf.get_rect(center=(cx, 160)))
+        title_surf = self.font.render("Jeu de course 2D", True, COLOR_ACCENT)
+        self.screen.blit(title_surf, title_surf.get_rect(center=(cx, 70)))
 
-        options = [("JOUER (Enter)", GameState.RACING),
-                   ("QUITTER (Escape)", None)]
+        # Aperçu du circuit choisi, centré sous le titre
+        preview_rect = self._draw_preview(model.preview, cx, 270)
+
+        # Nom du circuit entre deux flèches, puis son nombre de tours
+        track = model.track
+        name_surf = self.font.render(f"<   {track['name']}   >", True, COLOR_TEXT)
+        self.screen.blit(name_surf, name_surf.get_rect(center=(cx, preview_rect.bottom + 35)))
+        info = f"Circuit {model.track_index + 1} sur {len(TRACKS)}  -  {track['laps']} tours  -  ← → pour changer"
+        info_surf = self.small_font.render(info, True, (160, 160, 180))
+        self.screen.blit(info_surf, info_surf.get_rect(center=(cx, preview_rect.bottom + 70)))
+
+        options = [("JOUER (Entrée)", GameState.RACING),
+                   ("QUITTER (Échap)", None)]
         for i, (label, _) in enumerate(options):
-            y = 320 + i * 80
+            y = preview_rect.bottom + 140 + i * 70
             rect = pygame.Rect(cx - 140, y - 25, 280, 50)
             pygame.draw.rect(self.screen, COLOR_PANEL, rect, border_radius=8)
             pygame.draw.rect(self.screen, COLOR_PANEL_BORDER,
@@ -67,6 +92,27 @@ class GameView:
             text_surf = self.font.render(
                 label, True, COLOR_ACCENT if i == 0 else COLOR_TEXT)
             self.screen.blit(text_surf, text_surf.get_rect(center=rect.center))
+
+    def _draw_preview(self, circuit, center_x: int, center_y: int) -> pygame.Rect:
+        """Dessine le circuit en miniature (cases de PREVIEW_TILE pixels), centré
+        sur (center_x, center_y), et renvoie le rectangle occupé.
+
+        Même idée que pendant la course, mais en plus petit : la couleur du terrain,
+        et une couleur à part pour les blocs (départ, arrivée, passage, boost).
+        """
+        width = circuit.cols * PREVIEW_TILE
+        height = circuit.rows * PREVIEW_TILE
+        area = pygame.Rect(0, 0, width, height)
+        area.center = (center_x, center_y)
+        for tile in circuit.tiles():
+            color = PREVIEW_BLOCK_COLORS.get(tile.block,
+                                             TERRAIN_COLORS.get(tile.terrain, COLOR_BG))
+            rect = pygame.Rect(area.x + tile.col * PREVIEW_TILE,
+                               area.y + tile.row * PREVIEW_TILE,
+                               PREVIEW_TILE, PREVIEW_TILE)
+            pygame.draw.rect(self.screen, color, rect)
+        pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, area.inflate(8, 8), 2, border_radius=4)
+        return area
 
     def _draw_racing(self, model: GameModel) -> None:
             """Dessine la course : les cases du circuit, la voiture, puis les informations."""
