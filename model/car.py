@@ -3,7 +3,7 @@ import math
 
 from constants import (
     AIR_FRICTION, BOOST_ACCELERATION, CAR_ACCELERATION, CAR_BRAKE,
-    CAR_MAX_REVERSE, CAR_TURN_SPEED, TILE_SIZE,
+    CAR_MAX_REVERSE, CAR_TURN_SPEED, FALL_DURATION, PUSH_DECAY, TILE_SIZE,
 )
 from model.terrain import Terrain, TERRAINS
 
@@ -22,6 +22,11 @@ class Car:
         self.angle: float = start_angle  # en degrés, 0 = droite, 90 = haut
         self.terrain: Terrain = TERRAINS["road"]  # changé à chaque frame par GameModel
         self.drifting: bool = False
+        # Poussée des chocs, en x et y, indépendantes de vx et vy
+        self.push_x: float = 0.0
+        self.push_y: float = 0.0
+        # 0 -> Pas de chute; sert d'état et de minuteur de la chute
+        self.fall_timer: int = 0
         # Si on tombe avant le premier point de passage, on revient au départ
         self.respawn_x = self.x
         self.respawn_y = self.y
@@ -70,7 +75,11 @@ class Car:
     def _turn_rate(self) -> float:
         """Degrés par frame, un peu plus en dérapage."""
         # Tourner plus vite en dérapage aide à contre-braquer
-        return CAR_TURN_SPEED * 1.15 if self.drifting else CAR_TURN_SPEED
+        rate = CAR_TURN_SPEED * 1.15 if self.drifting else CAR_TURN_SPEED
+        # Inverser la rotation si marche arrière
+        if self.speed < 0:
+            rate = -rate
+        return rate
 
     def update_physics(self) -> None:
         """Adhérence, dérapage et frottements selon le terrain, puis déplacement."""
@@ -97,8 +106,42 @@ class Car:
         # On remet les deux parties ensemble dans le repère de l'écran, puis on avance
         self.vx = forward * fx - lateral * fy
         self.vy = forward * fy + lateral * fx
-        self.x += self.vx
-        self.y += self.vy
+        # La voiture se déplace de sa vitesse + la poussée d'un choc
+        self.x += self.vx + self.push_x
+        self.y += self.vy + self.push_y
+        self.push_x *= PUSH_DECAY
+        self.push_y *= PUSH_DECAY
+
+    def receive_push(self, px: float, py: float) -> None:
+        """Ajoute la poussée reçue, 2 chocs s'additionnent"""
+        self.push_x += px
+        self.push_y += py
+
+    def start_fall(self) -> None:
+        """Démarre la chute dans un trou (vide ou eau):
+        réinitialisation du minuteur, vitesse et poussée mises à 0"""
+        if self.is_falling():
+            return
+        self.fall_timer = FALL_DURATION
+        self.vx = self.vy = 0.0
+        self.push_x = self.push_y = 0.0
+        self.drifting = False
+
+    def update_fall(self) -> None:
+        """Avance la chute d'une frame ; si fall_timer == 0, la voiture réapparaît"""
+        if not self.is_falling():
+            return
+        self.fall_timer -= 1
+        if self.fall_timer == 0:
+            self.respawn()
+
+    def is_falling(self) -> bool:
+        """Indique si la voiture tombe dans un trou (vide ou eau)"""
+        return self.fall_timer > 0
+
+    def fall_progress(self) -> float:
+        """Va de 0 à 1, 0 pour début et 1 pour fin de la chute"""
+        return 1 - self.fall_timer / FALL_DURATION
 
     def set_respawn_point(self, x: float, y: float) -> None:
         """Mémorise l'endroit où réapparaître (sur un point de passage)."""
@@ -113,3 +156,5 @@ class Car:
         self.angle = self.respawn_angle
         self.vx = self.vy = 0.0
         self.drifting = False
+        self.push_x = self.push_y = 0.0
+        self.fall_timer = 0
