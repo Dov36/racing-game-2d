@@ -15,6 +15,10 @@ PLAYER_COLORS = [
     (60, 120, 230),   # joueur 2 : bleu
 ]
 
+# Traces de dérapage : nombre max de points gardés par voiture, et leur couleur
+SKID_MARKS_MAX = 400
+SKID_COLOR = (30, 30, 30)
+
 # Couleur de fond de chaque terrain (le nom vient de tile.terrain)
 TERRAIN_COLORS = {
     "road": (90, 90, 100),     # route : gris
@@ -48,6 +52,8 @@ class GameView:
         self.screen = screen
         self.font = pygame.font.SysFont("Arial", 24)
         self.small_font = pygame.font.SysFont("Arial", 18)
+        # Traces de dérapage de chaque voiture -> liste de points (x, y)
+        self.skid_marks: dict = {}
 
     def draw(self, model: GameModel) -> None:
         """Efface l'écran, dessine l'écran correspondant à l'état du jeu, puis l'affiche."""
@@ -240,24 +246,46 @@ class GameView:
                                  (rect.x + i * square, rect.y + j * square, square, square))
 
     def _draw_car(self, car, color: tuple[int, int, int]) -> None:
-        """Dessine une voiture : un rectangle de la couleur du joueur, tourné selon son angle.
+        """Dessine les traces de dérapage puis la voiture, tournée de car.angle ;
+        pendant une chute elle rétrécit"""
+        # Nouvelle voiture à chaque course -> nouvelle liste, donc traces remises à 0
+        marks = self.skid_marks.setdefault(car, [])
+        if car.drifting and not car.is_falling():
+            fx, fy = car.forward()
+            # Milieu de l'essieu arrière, puis une roue de chaque côté
+            back_x = car.x - fx * (CAR_HEIGHT / 2 - 10)
+            back_y = car.y - fy * (CAR_HEIGHT / 2 - 10)
+            side = CAR_WIDTH / 2 - 4
+            marks.append((back_x - fy * side, back_y + fx * side))
+            marks.append((back_x + fy * side, back_y - fx * side))
+            # Trop de points -> on enlève les 2 plus vieux
+            if len(marks) > SKID_MARKS_MAX:
+                del marks[:2]
+        for x, y in marks:
+            pygame.draw.circle(self.screen, SKID_COLOR, (int(x), int(y)), 3)
 
-        Le rectangle est d'abord dessiné tourné vers la droite (angle 0),
-        et la bande blanche (le pare-brise) indique l'avant de la voiture.
-        Pendant une chute dans le vide, la voiture rétrécit petit à petit
-        (fall_progress va de 0 au début de la chute à 1 à la fin) et tourne sur elle-même.
-        """
+        # Voiture dessinée vers la droite (angle 0), l'avant est à droite
         body = pygame.Surface((CAR_HEIGHT, CAR_WIDTH), pygame.SRCALPHA)
-        pygame.draw.rect(body, color, body.get_rect(), border_radius=6)
-        pygame.draw.rect(body, (255, 255, 255), (CAR_HEIGHT - 16, 4, 8, CAR_WIDTH - 8), border_radius=2)
-        angle, scale = car.angle, 1.0
+        # 4 roues qui dépassent un peu de la carrosserie
+        for wheel_x in (6, CAR_HEIGHT - 18):
+            for wheel_y in (0, CAR_WIDTH - 7):
+                pygame.draw.rect(body, (25, 25, 25), (wheel_x, wheel_y, 12, 7), border_radius=2)
+        # Carrosserie de la couleur du joueur, contour 2 fois plus foncé
+        dark = tuple(c // 2 for c in color)
+        car_rect = pygame.Rect(2, 4, CAR_HEIGHT - 4, CAR_WIDTH - 8)
+        pygame.draw.rect(body, color, car_rect, border_radius=8)
+        pygame.draw.rect(body, dark, car_rect, 2, border_radius=8)
+        # Pare-brise devant, aileron derrière
+        pygame.draw.rect(body, (170, 215, 245), (CAR_HEIGHT - 19, 8, 7, CAR_WIDTH - 16), border_radius=2)
+        pygame.draw.rect(body, dark, (0, 3, 5, CAR_WIDTH - 6), border_radius=1)
+
+        scale = 1.0
         if car.is_falling():
-            progress = car.fall_progress()
-            scale = max(1.0 - progress, 0.05)   # de taille normale à presque rien
-            angle += progress * 360             # un tour complet pendant la chute
-        # rotozoom tourne (sens trigonométrique) et change la taille en une seule opération
-        rotated = pygame.transform.rotozoom(body, angle, scale)
-        self.screen.blit(rotated, rotated.get_rect(center=(int(car.x), int(car.y))))
+            # Rétrécit pendant la chute ; 0.05 -> jamais une taille de 0
+            scale = max(1.0 - car.fall_progress(), 0.05)
+        # rotozoom tourne de car.angle (sens trigo) et change la taille
+        image = pygame.transform.rotozoom(body, car.angle, scale)
+        self.screen.blit(image, image.get_rect(center=(int(car.x), int(car.y))))
 
     def _draw_hud(self, model: GameModel) -> None:
         """Affiche en bas de l'écran le tour de chaque joueur, sa vitesse, le chrono
