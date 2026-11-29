@@ -11,6 +11,10 @@ CAR_ACCELERATION = 0.05   # ajouté à la vitesse à chaque frame où l'on accé
 CAR_BRAKE = 0.1           # retiré à la vitesse à chaque frame où l'on freine
 CAR_TURN_SPEED = 3.0      # degrés de rotation par frame
 CAR_MAX_REVERSE = 2.0     # vitesse maximale en marche arrière
+FALL_DURATION = 45        # durée de la chute dans le vide, en frames (45 / 60 = 0,75 s)
+
+# --- Collisions entre voitures ---
+PUSH_DECAY = 0.88         # la poussée reçue lors d'un choc est multipliée par ce coefficient à chaque frame
 
 # La vitesse est multipliée par ce coefficient à chaque frame : c'est le frottement de l'air.
 # Il limite la vitesse maximale (environ 5 pixels/frame) et fait ralentir la voiture
