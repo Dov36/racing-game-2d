@@ -53,10 +53,9 @@ class GameView:
             return
 
         for row_idx, row in enumerate(model.circuit.grid):
-            for col_idx, tile in enumerate(row):
-                sprite = tile.get_sprite(TILE_SIZE)
-                self.screen.blit(
-                    sprite, (col_idx * TILE_SIZE, row_idx * TILE_SIZE))
+            for row in model.circuit.grid:
+                for tile in row:
+                    self._draw_tile(tile, model.circuit)
 
         self._draw_car(model.car)
         self._draw_hud(model.car)
@@ -90,3 +89,92 @@ class GameView:
         for i, (line, color) in enumerate(lines):
             text = self.small_font.render(line, True, color)
             self.screen.blit(text, (14, top + 8 + i * 26))
+    
+    
+    def _draw_tile(self, tile, circuit=None) -> None:
+        """Dessine une case du circuit avec la texture de son terrain.
+
+        Les textures sont fabriquées une seule fois (4 variantes par terrain)
+        puis gardées dans self._tile_textures, ce qui évite de les redessiner
+        à chaque frame. Pour la route, la clé de cache contient aussi les
+        côtés ouverts (voisin qui n'est pas de la route) : on y dessine une
+        bordure. Sans le circuit, on ne dessine pas de bordures.
+        """
+        import random
+        size = TILE_SIZE
+        terrain = getattr(tile, "terrain", "road")
+        variant = (tile.col * 7 + tile.row * 13) % 4
+
+        # Côtés ouverts de la route : haut, bas, gauche, droite
+        open_sides = (False, False, False, False)
+        if terrain == "road" and circuit is not None:
+            sides = []
+            for dc, dr in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                neighbour = circuit.get_tile(tile.col + dc, tile.row + dr)
+                sides.append(neighbour is None
+                             or getattr(neighbour, "terrain", "road") != "road")
+            open_sides = tuple(sides)
+
+        cache = self.__dict__.setdefault("_tile_textures", {})
+        key = (terrain, variant, open_sides)
+        if key not in cache:
+            colors = {"road": (82, 84, 96), "grass": (40, 170, 80),
+                      "dirt": (139, 86, 40), "ice": (170, 220, 240),
+                      "void": (20, 20, 35)}
+            base = colors.get(terrain, (80, 80, 90))
+            surface = pygame.Surface((size, size))
+            surface.fill(base)
+            rng = random.Random(f"{terrain}{variant}")
+
+            if terrain == "road":
+                for _ in range(45):  # petits grains d'asphalte
+                    shade = rng.choice((-12, 10))
+                    color = tuple(max(0, min(255, c + shade)) for c in base)
+                    surface.set_at((rng.randrange(size), rng.randrange(size)), color)
+            elif terrain == "grass":
+                for _ in range(30):  # brins d'herbe, plus foncés ou plus clairs
+                    x, y = rng.randrange(size), rng.randrange(size)
+                    color = (25, 130, 60) if rng.random() < 0.5 else (90, 210, 100)
+                    pygame.draw.line(surface, color, (x, y),
+                                     (x + rng.randint(-2, 2), y - rng.randint(3, 7)))
+            elif terrain == "dirt":
+                for _ in range(16):  # cailloux et mottes
+                    color = (105, 62, 28) if rng.random() < 0.5 else (170, 115, 65)
+                    pygame.draw.circle(surface, color,
+                                       (rng.randrange(size), rng.randrange(size)),
+                                       rng.randint(1, 3))
+            elif terrain == "ice":
+                # reflet : un coin plus clair, puis des traits et des éclats
+                pygame.draw.polygon(surface, (205, 235, 250),
+                                    [(0, 0), (int(size * 0.6), 0), (0, int(size * 0.6))])
+                for _ in range(4):
+                    x, y = rng.randrange(size - 20), rng.randrange(size)
+                    pygame.draw.line(surface, (240, 250, 255), (x, y),
+                                     (x + rng.randint(8, 18), y + rng.randint(-5, 5)), 2)
+                for _ in range(3):
+                    x, y = rng.randrange(6, size - 6), rng.randrange(6, size - 6)
+                    pygame.draw.line(surface, (255, 255, 255), (x - 3, y), (x + 3, y))
+                    pygame.draw.line(surface, (255, 255, 255), (x, y - 3), (x, y + 3))
+            elif terrain == "void":
+                for _ in range(3):  # quelques points, comme un fond d'étoiles
+                    surface.set_at((rng.randrange(size), rng.randrange(size)),
+                                   (90, 90, 120))
+
+            # Bordures de la route : trait sombre à l'extérieur, trait clair à l'intérieur
+            dark, light = (40, 40, 50), (225, 225, 225)
+            up, down, left, right = open_sides
+            if up:
+                surface.fill(dark, (0, 0, size, 2))
+                surface.fill(light, (0, 2, size, 3))
+            if down:
+                surface.fill(dark, (0, size - 2, size, 2))
+                surface.fill(light, (0, size - 5, size, 3))
+            if left:
+                surface.fill(dark, (0, 0, 2, size))
+                surface.fill(light, (2, 0, 3, size))
+            if right:
+                surface.fill(dark, (size - 2, 0, 2, size))
+                surface.fill(light, (size - 5, 0, 3, size))
+            cache[key] = surface
+
+        self.screen.blit(cache[key], (tile.col * size, tile.row * size))
