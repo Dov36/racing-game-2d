@@ -69,20 +69,20 @@ class GameView:
             self.screen.blit(text_surf, text_surf.get_rect(center=rect.center))
 
     def _draw_racing(self, model: GameModel) -> None:
-        """Dessine la course : les cases du circuit, la voiture, puis les informations."""
-        if model.circuit is None:
-            return
-
-        for tile in model.circuit.tiles():
-            self._draw_tile(tile)
-
-        for index, player in enumerate(model.players):
-            self._draw_car(player.car, PLAYER_COLORS[index])
-        self._draw_hud(model)
+            """Dessine la course : les cases du circuit, la voiture, puis les informations."""
+            if model.circuit is None:
+                return
+    
+            for tile in model.circuit.tiles():
+                self._draw_tile(tile, model.circuit)
+    
+            for index, player in enumerate(model.players):
+                self._draw_car(player.car, PLAYER_COLORS[index])
+            self._draw_hud(model)
+    
 
     def _draw_tile(self, tile, circuit=None) -> None:
             """Dessine une case du circuit avec la texture de son terrain.
-    
             Les textures sont fabriquées une seule fois (4 variantes par terrain)
             puis gardées dans self._tile_textures, ce qui évite de les redessiner
             à chaque frame. Pour la route, la clé de cache contient aussi les
@@ -192,8 +192,6 @@ class GameView:
                 color = (240, 240, 240) if (i + j) % 2 == 0 else (20, 20, 20)
                 pygame.draw.rect(self.screen, color,
                                  (rect.x + i * square, rect.y + j * square, square, square))
-
-
 
     def _draw_car(self, car, color: tuple[int, int, int]) -> None:
         """Dessine une voiture : un rectangle de la couleur du joueur, tourné selon son angle.
