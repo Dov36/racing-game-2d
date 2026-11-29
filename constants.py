@@ -14,6 +14,8 @@ CAR_MAX_REVERSE = 2.0     # vitesse maximale en marche arrière
 FALL_DURATION = 45        # durée de la chute dans le vide, en frames (45 / 60 = 0,75 s)
 
 # --- Collisions entre voitures ---
+CAR_COLLISION_RADIUS = 20  # pour les chocs, chaque voiture est vue comme un cercle de ce rayon (en pixels)
+PUSH_STRENGTH = 1.2        # force de la poussée lors d'un choc (multipliée par la vitesse de rapprochement)
 PUSH_DECAY = 0.88         # la poussée reçue lors d'un choc est multipliée par ce coefficient à chaque frame
 
 # La vitesse est multipliée par ce coefficient à chaque frame : c'est le frottement de l'air.
