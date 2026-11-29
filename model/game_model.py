@@ -1,4 +1,6 @@
-from constants import GameState, TILE_SIZE
+import math
+
+from constants import GameState, TILE_SIZE, CAR_COLLISION_RADIUS, PUSH_STRENGTH
 from model.car import Car
 from model.circuit import Circuit
 from model.player import Player
@@ -75,6 +77,7 @@ class GameModel:
 
         Chaque voiture bouge, puis on dit au RaceManager sur quelle case elle
         est arrivée (c'est comme ça qu'il voit les portes et la ligne d'arrivée).
+        Ensuite on gère le choc éventuel entre les deux voitures.
         Dès qu'un joueur a fini tous ses tours, on passe à l'écran des résultats.
         """
         if self.state != GameState.RACING or self.circuit is None:
@@ -85,6 +88,8 @@ class GameModel:
             tile = self.circuit.get_tile_at_pixel(player.car.x, player.car.y)
             self.race.update_player(index, tile)
 
+        self._handle_collision(self.players[0].car, self.players[1].car)
+
         self.race.tick()   # le chrono avance d'une frame
 
         if self.race.is_finished():
@@ -93,15 +98,21 @@ class GameModel:
     def _update_car(self, car: Car) -> None:
         """Applique à une voiture les effets de la case où elle se trouve.
 
-        - hors de la carte ou sur le vide : elle réapparaît au dernier point de passage ;
+        - si elle est déjà en train de tomber : la chute avance d'une frame, et c'est tout
+          (à la fin de la chute, la voiture réapparaît d'elle-même au dernier point de passage) ;
+        - hors de la carte ou sur le vide : elle commence à tomber ;
         - sur un point de passage (C) : il devient son point de réapparition ;
         - sur un boost (B) : elle est poussée vers l'avant ;
         puis elle lit le terrain de la case et se déplace.
         """
+        if car.is_falling():
+            car.update_fall()
+            return
+
         tile = self.circuit.get_tile_at_pixel(car.x, car.y)
 
         if tile is None or not tile.physics.is_drivable():
-            car.respawn()
+            car.start_fall()
             return
 
         if tile.block == "C":
@@ -113,3 +124,47 @@ class GameModel:
 
         car.terrain = tile.physics
         car.update_physics()
+
+    def _handle_collision(self, car1: Car, car2: Car) -> None:
+        """Gère le choc entre deux voitures, vues comme deux cercles de rayon CAR_COLLISION_RADIUS.
+
+        Si les cercles se chevauchent :
+        1. on écarte les deux voitures pour qu'elles ne restent pas l'une dans l'autre ;
+        2. si elles se rapprochaient, chacune reçoit une poussée (receive_push, la méthode
+           d'Isaac) qui l'éloigne de l'autre. Plus le choc est rapide, plus la poussée est forte.
+        Une voiture qui tombe dans le vide n'est pas concernée.
+        """
+        if car1.is_falling() or car2.is_falling():
+            return
+
+        dx = car2.x - car1.x
+        dy = car2.y - car1.y
+        distance = math.hypot(dx, dy)
+        min_distance = 2 * CAR_COLLISION_RADIUS
+        if distance >= min_distance:
+            return   # les voitures ne se touchent pas
+
+        # Direction du choc : vecteur de longueur 1 qui va de la voiture 1 vers la voiture 2.
+        # Si les voitures sont exactement au même endroit, on choisit une direction au hasard
+        # (ici vers la droite) pour ne pas diviser par zéro.
+        if distance == 0:
+            nx, ny = 1.0, 0.0
+        else:
+            nx, ny = dx / distance, dy / distance
+
+        # 1. On les écarte : chacune recule de la moitié du chevauchement
+        overlap = min_distance - distance
+        car1.x -= nx * overlap / 2
+        car1.y -= ny * overlap / 2
+        car2.x += nx * overlap / 2
+        car2.y += ny * overlap / 2
+
+        # 2. Vitesse de rapprochement : la vitesse de la voiture 1 par rapport à la 2,
+        #    projetée sur la direction du choc (produit scalaire). Positive = elles se rapprochent.
+        closing_speed = (car1.vx - car2.vx) * nx + (car1.vy - car2.vy) * ny
+        if closing_speed <= 0:
+            return   # elles s'éloignent déjà : pas de poussée
+
+        push = PUSH_STRENGTH * closing_speed
+        car1.receive_push(-nx * push, -ny * push)   # la voiture 1 part à l'opposé de la 2
+        car2.receive_push(nx * push, ny * push)     # la voiture 2 part à l'opposé de la 1
