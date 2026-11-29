@@ -98,6 +98,12 @@ class Void(HoleTerrain):
 
     name = "void"
 
+class Water(HoleTerrain):
+    """Classe fille de HoleTerrain : l'eau, hérite de tout et ne change que son nom."""
+
+    name = "water"
+
+
 
 # Un seul objet par type de terrain, partagé par toutes les cases des circuits
 # (un terrain ne change jamais pendant la course)
