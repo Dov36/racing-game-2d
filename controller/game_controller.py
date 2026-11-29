@@ -85,12 +85,15 @@ class GameController:
         """Pendant la course, lit les touches maintenues et met à jour le modèle.
 
         Chaque joueur conduit sa propre voiture : le joueur 1 avec Z Q S D,
-        le joueur 2 avec les flèches.
+        le joueur 2 avec les flèches. Une voiture qui tombe dans le vide
+        ne répond plus aux touches jusqu'à sa réapparition.
         """
         if self.model.state != GameState.RACING:
             return
 
         for index, player in enumerate(self.model.players):
+            if player.car.is_falling():
+                continue
             player_input = self.input_handler.get_inputs(index)
             self.apply_input(player.car, player_input)
         self.model.update()
