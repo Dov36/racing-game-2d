@@ -58,8 +58,13 @@ class GameController:
             self.handle_results_key(key)
 
     def handle_menu_key(self, key: int) -> None:
-        """Dans le menu : Entrée lance la course, Échap quitte le jeu."""
-        if key == pygame.K_RETURN:
+        """Dans le menu : ← et → changent de circuit, Entrée lance la course,
+        Échap quitte le jeu."""
+        if key == pygame.K_LEFT:
+            self.model.select_previous_track()
+        elif key == pygame.K_RIGHT:
+            self.model.select_next_track()
+        elif key == pygame.K_RETURN:
             self.model.start_race()
         elif key == pygame.K_ESCAPE:
             self.quit()
