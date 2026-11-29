@@ -2,7 +2,7 @@ import pygame
 from constants import (
     WINDOW_WIDTH, WINDOW_HEIGHT, TILE_SIZE, CAR_WIDTH, CAR_HEIGHT,
     COLOR_BG, COLOR_TEXT, COLOR_ACCENT, COLOR_PANEL, COLOR_PANEL_BORDER,
-    GameState
+    GO_DISPLAY_FRAMES, GameState
 )
 from model.game_model import GameModel
 from model.tracks import TRACKS
@@ -52,6 +52,7 @@ class GameView:
         self.screen = screen
         self.font = pygame.font.SysFont("Arial", 24)
         self.small_font = pygame.font.SysFont("Arial", 18)
+        self.big_font = pygame.font.SysFont("Arial", 120, bold=True)   # compte à rebours
         # Traces de dérapage de chaque voiture -> liste de points (x, y)
         self.skid_marks: dict = {}
 
@@ -288,40 +289,58 @@ class GameView:
         self.screen.blit(image, image.get_rect(center=(int(car.x), int(car.y))))
 
     def _draw_hud(self, model: GameModel) -> None:
-        """Affiche en bas de l'écran le tour de chaque joueur, sa vitesse, le chrono
+        """Affiche en bas de l'écran le tour et les portes de chaque joueur, le chrono
         et un rappel des touches.
 
-        Le bandeau est semi-transparent pour qu'on voie encore le circuit dessous.
+        Le bandeau tient dans la dernière ligne de cases (TILE_SIZE pixels de haut).
+        Cette ligne est du vide sur tous les circuits : le bandeau ne cache donc plus la piste.
         """
         race = model.race
-        lines = []
+        top = WINDOW_HEIGHT - TILE_SIZE
+        panel = pygame.Surface((WINDOW_WIDTH, TILE_SIZE), pygame.SRCALPHA)
+        panel.fill((*COLOR_PANEL, 220))   # 220 sur 255 : presque opaque
+        self.screen.blit(panel, (0, top))
+
+        # Ligne 1 : un morceau par joueur (dans sa couleur), puis le chrono, côte à côte
+        x = 14
         for index, player in enumerate(model.players):
             # race.laps compte les tours FINIS : le tour en cours, c'est un de plus.
-            # min(...) évite d'afficher "Tour 4/3" quand le joueur vient de gagner.
+            # min(...) évite d'afficher "tour 4/3" quand le joueur vient de gagner.
             lap = min(race.laps[index] + 1, race.total_laps)
-            lines.append((
-                f"{player.display_name()} : tour {lap}/{race.total_laps}"
-                f"   portes {race.gates_passed(index)}/{len(race.gates)}"
-                f"   vitesse {player.car.speed:4.1f}",
-                PLAYER_COLORS[index],
-            ))
-        lines.append((f"Temps : {race.time_seconds():5.1f} s", COLOR_ACCENT))
-        lines.append(("J1 : Z Q S D     J2 : flèches     Échap : menu", COLOR_TEXT))
+            text = (f"{player.display_name()} : tour {lap}/{race.total_laps}"
+                    f"  portes {race.gates_passed(index)}/{len(race.gates)}")
+            surf = self.small_font.render(text, True, PLAYER_COLORS[index])
+            self.screen.blit(surf, (x, top + 8))
+            x += surf.get_width() + 40
+        chrono = self.small_font.render(f"Temps : {race.time_seconds():5.1f} s", True, COLOR_ACCENT)
+        self.screen.blit(chrono, (x, top + 8))
 
-        panel_height = 16 + len(lines) * 26
-        panel = pygame.Surface((WINDOW_WIDTH, panel_height), pygame.SRCALPHA)
-        panel.fill((*COLOR_PANEL, 200))   # 200 sur 255 : légèrement transparent
-        top = WINDOW_HEIGHT - panel_height
-        self.screen.blit(panel, (0, top))
-        for i, (line, color) in enumerate(lines):
-            text = self.small_font.render(line, True, color)
-            self.screen.blit(text, (14, top + 8 + i * 26))
+        # Ligne 2 : rappel des touches
+        keys = self.small_font.render("J1 : Z Q S D     J2 : flèches     Échap : menu", True, COLOR_TEXT)
+        self.screen.blit(keys, (14, top + 36))
+
+        self._draw_countdown(model)
+
+    def _draw_countdown(self, model: GameModel) -> None:
+        """Affiche en grand au centre de l'écran le compte à rebours (3, 2, 1),
+        puis "GO !" pendant GO_DISPLAY_FRAMES frames après le départ."""
+        if model.is_counting_down():
+            text = str(model.countdown_number())
+        elif model.race.frames < GO_DISPLAY_FRAMES:
+            text = "GO !"
+        else:
+            return
+        surf = self.big_font.render(text, True, COLOR_ACCENT)
+        center = (WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2)
+        # Une ombre noire décalée de quelques pixels pour que le texte reste lisible sur la piste
+        shadow = self.big_font.render(text, True, (0, 0, 0))
+        self.screen.blit(shadow, shadow.get_rect(center=(center[0] + 4, center[1] + 4)))
+        self.screen.blit(surf, surf.get_rect(center=center))
 
     def _draw_results(self, model: GameModel) -> None:
-        """Dessine l'écran de fin : un panneau au milieu avec le gagnant, le temps
-        de la course et les touches pour rejouer ou revenir au menu."""
+        """Dessine l'écran de fin : un panneau au milieu avec, pour chaque joueur,
+        sa place, son temps (ou ses tours s'il n'a pas fini) et le temps de chacun de ses tours."""
         race = model.race
-        winner = model.players[race.winner]
         cx, cy = WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2
 
         # Un voile sombre sur tout l'écran pour que le panneau ressorte
@@ -329,18 +348,31 @@ class GameView:
         veil.fill((0, 0, 0, 150))
         self.screen.blit(veil, (0, 0))
 
-        rect = pygame.Rect(0, 0, 460, 240)
+        rect = pygame.Rect(0, 0, 620, 330)
         rect.center = (cx, cy)
         pygame.draw.rect(self.screen, COLOR_PANEL, rect, border_radius=10)
         pygame.draw.rect(self.screen, COLOR_PANEL_BORDER, rect, 2, border_radius=10)
 
-        # (texte, couleur, police, hauteur par rapport au centre)
-        lines = [
-            ("Course terminée !", COLOR_ACCENT, self.font, -80),
-            (f"{winner.display_name()} gagne", PLAYER_COLORS[race.winner], self.font, -30),
-            (f"Temps : {race.time_seconds():.1f} s", COLOR_TEXT, self.small_font, 15),
-            ("Entrée : rejouer     Échap : menu", COLOR_TEXT, self.small_font, 75),
-        ]
-        for text, color, font, dy in lines:
-            surf = font.render(text, True, color)
-            self.screen.blit(surf, surf.get_rect(center=(cx, cy + dy)))
+        title = self.font.render("Course terminée !", True, COLOR_ACCENT)
+        self.screen.blit(title, title.get_rect(center=(cx, rect.top + 35)))
+
+        # Le gagnant en premier, puis l'autre joueur
+        order = [race.winner] + [i for i in range(len(model.players)) if i != race.winner]
+        y = rect.top + 80
+        for place, index in enumerate(order, start=1):
+            player = model.players[index]
+            if index == race.winner:
+                result = f"{race.time_seconds():.1f} s"
+            else:
+                result = f"pas fini ({race.laps[index]}/{race.total_laps} tours)"
+            line = self.font.render(f"{place}. {player.display_name()}  -  {result}",
+                                    True, PLAYER_COLORS[index])
+            self.screen.blit(line, (rect.left + 40, y))
+            # Temps de chaque tour terminé, par exemple "Tours : 14.2 s | 13.8 s"
+            laps = "  |  ".join(f"{t:.1f} s" for t in model.lap_times[index]) or "aucun tour terminé"
+            detail = self.small_font.render(f"Tours : {laps}", True, COLOR_TEXT)
+            self.screen.blit(detail, (rect.left + 70, y + 34))
+            y += 85
+
+        keys = self.small_font.render("Entrée : rejouer     Échap : menu", True, COLOR_TEXT)
+        self.screen.blit(keys, keys.get_rect(center=(cx, rect.bottom - 30)))
