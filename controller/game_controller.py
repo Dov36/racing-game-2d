@@ -88,14 +88,26 @@ class GameController:
         le joueur 2 avec les flèches. Une voiture qui tombe dans le vide
         ne répond plus aux touches jusqu'à sa réapparition.
         """
+        # Hors de la course (menu, résultats) : on quitte la méthode sans rien faire
         if self.model.state != GameState.RACING:
             return
 
+        # Pendant le compte à rebours, on ne lit pas les touches : sinon une voiture
+        # pourrait prendre de la vitesse avant le "GO". Seul le compte à rebours avance.
+        if self.model.is_counting_down():
+            self.model.update()
+            return
+
+        # enumerate donne à chaque tour le numéro du joueur (0 puis 1) et le joueur lui-même
         for index, player in enumerate(self.model.players):
+            # Voiture en train de tomber : on saute ce joueur (continue), ses touches ne sont pas lues
             if player.car.is_falling():
                 continue
+            # Touches de ce joueur : Z Q S D pour index 0, flèches pour index 1
             player_input = self.input_handler.get_inputs(index)
+            # On transmet ces commandes à sa voiture (accélérer, freiner, tourner)
             self.apply_input(player.car, player_input)
+        # Une fois les touches des deux joueurs transmises, le modèle avance d'une frame
         self.model.update()
 
     def apply_input(self, car, player_input: dict) -> None:

@@ -1,6 +1,7 @@
 import math
 
-from constants import GameState, TILE_SIZE, CAR_COLLISION_RADIUS, PUSH_STRENGTH
+from constants import (GameState, TILE_SIZE, FPS, CAR_COLLISION_RADIUS, PUSH_STRENGTH,
+                       COUNTDOWN_FRAMES)
 from model.car import Car
 from model.circuit import Circuit
 from model.player import Player
@@ -26,6 +27,12 @@ class GameModel:
         self.track_index: int = 0
         # Aperçu du circuit choisi, affiché en miniature dans le menu
         self.preview: Circuit = Circuit.from_text(self.track["text"])
+        # Compte à rebours du départ, en frames : tant qu'il est > 0, personne ne bouge
+        self.countdown: int = 0
+        # Temps de chaque tour de chaque joueur, en secondes : lap_times[0] pour le joueur 1, etc.
+        self.lap_times: list[list[float]] = [[] for _ in self.players]
+        # Frame (du chrono du RaceManager) où chaque joueur a commencé son tour en cours
+        self._lap_start_frame: list[int] = [0 for _ in self.players]
 
     @property
     def track(self) -> dict:
@@ -54,9 +61,25 @@ class GameModel:
 
         Sert à la fois quand on appuie sur Entrée dans le menu et quand on
         rejoue depuis l'écran des résultats : tout repart de zéro.
+        La course commence par un compte à rebours de COUNTDOWN_FRAMES frames.
         """
         self.load_circuit()
+        self.countdown = COUNTDOWN_FRAMES
+        self.lap_times = [[] for _ in self.players]
+        self._lap_start_frame = [0 for _ in self.players]
         self.state = GameState.RACING
+
+    def is_counting_down(self) -> bool:
+        """Vrai pendant le compte à rebours du départ (les voitures ne bougent pas encore)."""
+        return self.countdown > 0
+
+    def countdown_number(self) -> int:
+        """Le chiffre à afficher pendant le compte à rebours : 3, puis 2, puis 1.
+
+        countdown est en frames : on le convertit en secondes en arrondissant
+        vers le haut (par exemple 150 frames -> 2,5 s -> 3).
+        """
+        return -(-self.countdown // FPS)   # division entière arrondie vers le haut
 
     def load_circuit(self) -> None:
         """Construit le circuit choisi, place les deux voitures au départ
@@ -83,10 +106,18 @@ class GameModel:
         if self.state != GameState.RACING or self.circuit is None:
             return
 
+        # Pendant le compte à rebours, seul le compte à rebours avance (pas les voitures, pas le chrono)
+        if self.is_counting_down():
+            self.countdown -= 1
+            return
+
         for index, player in enumerate(self.players):
             self._update_car(player.car)
             tile = self.circuit.get_tile_at_pixel(player.car.x, player.car.y)
+            laps_before = self.race.laps[index]
             self.race.update_player(index, tile)
+            if self.race.laps[index] > laps_before:   # le joueur vient de finir un tour
+                self._record_lap(index)
 
         self._handle_collision(self.players[0].car, self.players[1].car)
 
@@ -94,6 +125,15 @@ class GameModel:
 
         if self.race.is_finished():
             self.state = GameState.RESULTS
+
+    def _record_lap(self, index: int) -> None:
+        """Enregistre le temps du tour que le joueur index vient de terminer.
+
+        Le temps du tour = frames écoulées depuis le début de ce tour, divisées par FPS.
+        """
+        lap_frames = self.race.frames - self._lap_start_frame[index]
+        self.lap_times[index].append(lap_frames / FPS)
+        self._lap_start_frame[index] = self.race.frames
 
     def _update_car(self, car: Car) -> None:
         """Applique à une voiture les effets de la case où elle se trouve.

@@ -2,6 +2,10 @@ WINDOW_WIDTH = 1024
 WINDOW_HEIGHT = 768
 FPS = 60
 
+# --- Départ de la course ---
+COUNTDOWN_FRAMES = 3 * FPS   # durée du compte à rebours 3-2-1, en frames (3 secondes)
+GO_DISPLAY_FRAMES = FPS // 2  # durée d'affichage de "GO !" après le compte à rebours (0,5 s)
+
 TILE_SIZE = 64
 GRID_COLS = 16
 GRID_ROWS = 12
