@@ -44,7 +44,6 @@ class GameState:
     RESULTS --Échap--------------------------------> MENU
     """
 
-    
     MENU = "menu"
     RACING = "racing"
     RESULTS = "results"
