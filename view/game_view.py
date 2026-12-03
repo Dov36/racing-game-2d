@@ -101,12 +101,8 @@ class GameView:
             self.screen.blit(text_surf, text_surf.get_rect(center=rect.center))
 
     def _draw_preview(self, circuit, center_x: int, center_y: int) -> pygame.Rect:
-        """Dessine le circuit en miniature (cases de PREVIEW_TILE pixels), centré
-        sur (center_x, center_y), et renvoie le rectangle occupé.
+        """Affiche un aperçu du circuit avant le départ."""
 
-        Même idée que pendant la course, mais en plus petit : la couleur du terrain,
-        et une couleur à part pour les blocs (départ, arrivée, passage, boost).
-        """
         width = circuit.cols * PREVIEW_TILE
         height = circuit.rows * PREVIEW_TILE
         area = pygame.Rect(0, 0, width, height)
@@ -289,12 +285,7 @@ class GameView:
         self.screen.blit(image, image.get_rect(center=(int(car.x), int(car.y))))
 
     def _draw_hud(self, model: GameModel) -> None:
-        """Affiche en bas de l'écran le tour et les portes de chaque joueur, le chrono
-        et un rappel des touches.
-
-        Le bandeau tient dans la dernière ligne de cases (TILE_SIZE pixels de haut).
-        Cette ligne est du vide sur tous les circuits : le bandeau ne cache donc plus la piste.
-        """
+        """Affiche les informations de course en bas de l'ecran. (Chronometre, nombre de tours ect..)"""
         race = model.race
         top = WINDOW_HEIGHT - TILE_SIZE
         panel = pygame.Surface((WINDOW_WIDTH, TILE_SIZE), pygame.SRCALPHA)
@@ -322,8 +313,8 @@ class GameView:
         self._draw_countdown(model)
 
     def _draw_countdown(self, model: GameModel) -> None:
-        """Affiche en grand au centre de l'écran le compte à rebours (3, 2, 1),
-        puis "GO !" pendant GO_DISPLAY_FRAMES frames après le départ."""
+        """Affiche le compte à rebours avant le départ."""
+
         if model.is_counting_down():
             text = str(model.countdown_number())
         elif model.race.frames < GO_DISPLAY_FRAMES:
@@ -338,8 +329,7 @@ class GameView:
         self.screen.blit(surf, surf.get_rect(center=center))
 
     def _draw_results(self, model: GameModel) -> None:
-        """Dessine l'écran de fin : un panneau au milieu avec, pour chaque joueur,
-        sa place, son temps (ou ses tours s'il n'a pas fini) et le temps de chacun de ses tours."""
+        """Affiche les résultats de la course à la fin de la partie."""
         race = model.race
         cx, cy = WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2
 

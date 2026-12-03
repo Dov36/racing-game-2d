@@ -18,24 +18,24 @@ class GameController:
     """
 
     def __init__(self):
-        self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))        # Ouvre l'ecran du jeu aux dimensions Largeur*Longueur (Dimension venant du fichier constant.py)
+        self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))        # Ouvre l'ecran du jeu aux dimensions Largeur*Longueur.
         self.clock = pygame.time.Clock()         
-        self.model = GameModel()                                                    # Creation du modele.
-        self.view = GameView(self.screen)                                           # Creation de la vue.
-        self.input_handler = InputHandler()                                         # Creation de l'objet qui lit le clavier
+        self.model = GameModel()                                                    # Création du modèle.
+        self.view = GameView(self.screen)                                           # Création de la vue.
+        self.input_handler = InputHandler()                                         # Création de l'objet qui lit le clavier
         self.running = True                                                         # Tant que running est True, le jeu continue.
 
     def run(self) -> None:
-        """Boucle principale : une itération correspond à une frame (FPS fois par seconde).
+        """Boucle principale : une itération correspond à une frame.
 
         À chaque frame : on traite les événements, on met à jour le modèle,
         on dessine, puis on attend pour garder une vitesse constante.
         """
         while self.running:
-            self.handle_events()
-            self.update()
-            self.render()
-            self.clock.tick(FPS)
+            self.handle_events()    # Lit les touches du clavier
+            self.update()           
+            self.render()           
+            self.clock.tick(FPS)    # Calcule le temps que prend chaque tour de boucle puis rajoute le temps manquant pour arriver à 1/60 seconde. Le but est d'etre toujours à 60 FPS.
 
     def handle_events(self) -> None:
         """Traite les événements ponctuels : fermeture de la fenêtre et appuis sur une touche."""
@@ -88,34 +88,27 @@ class GameController:
         le joueur 2 avec les flèches. Une voiture qui tombe dans le vide
         ne répond plus aux touches jusqu'à sa réapparition.
         """
-        # Hors de la course (menu, résultats) : on quitte la méthode sans rien faire
-        if self.model.state != GameState.RACING:
+        if self.model.state != GameState.RACING:    # Lorsque l'on n'est plus dans la course..
+            return                                  # ..on quitte la méthode sans rien faire
+
+    
+    
+        if self.model.is_counting_down():           # Si le compte à rebour est en cours..
+            self.model.update()                     # ..on met à jour le modèle pour faire avancer le compte à rebours.
             return
 
-        # Pendant le compte à rebours, on ne lit pas les touches : sinon une voiture
-        # pourrait prendre de la vitesse avant le "GO". Seul le compte à rebours avance.
-        if self.model.is_counting_down():
-            self.model.update()
-            return
-
-        # enumerate donne à chaque tour le numéro du joueur (0 puis 1) et le joueur lui-même
-        for index, player in enumerate(self.model.players):
-            # Voiture en train de tomber : on saute ce joueur (continue), ses touches ne sont pas lues
-            if player.car.is_falling():
-                continue
-            # Touches de ce joueur : Z Q S D pour index 0, flèches pour index 1
-            player_input = self.input_handler.get_inputs(index)
-            # On transmet ces commandes à sa voiture (accélérer, freiner, tourner)
-            self.apply_input(player.car, player_input)
-        # Une fois les touches des deux joueurs transmises, le modèle avance d'une frame
-        self.model.update()
+        
+        for index, player in enumerate(self.model.players):      # Parcourt les joueurs en récupérant leur index (0 ou 1) et leur objet
+            if player.car.is_falling():                          # Si la voiture tombe, on ignore ce joueur pour cette frame 
+                continue                                         # Passe directement au joueur suivant, sans lire ses touches
+    
+            player_input = self.input_handler.get_inputs(index)            # Récupère les touches correspondant au joueur (ZQSD ou flèches)
+            self.apply_input(player.car, player_input)                     # Transmet les commandes à la voiture du joueur
+        self.model.update()                                        
 
     def apply_input(self, car, player_input: dict) -> None:
-        """Transmet à la voiture les commandes demandées pendant cette frame.
-
-        player_input est un dictionnaire {action: bool}. On utilise get(..., False) :
-        une action absente du dictionnaire (touche pas encore définie) est ignorée.
-        """
+        """Gère les actions de la voiture selon les touches du joueur."""
+        
         if player_input.get('accelerate', False):
             car.accelerate()
         if player_input.get('brake', False):
